@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Reading List</title>
+  <meta name="description" content="Your books in one place: add them by scanning the ISBN or searching, track reading progress, keep quotes, and see your yearly goal. Works offline.">
+  <meta name="theme-color" content="#f8f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141011" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Reading">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script>
+    // Apply the saved theme before first paint (key prefixed: the origin is shared with other tools).
+    try { var t = localStorage.getItem('reading-list-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8f5f2; --surface: #ffffff; --surface-2: #f2ede8; --border: #e8e0d9; --border-strong: #d6cbc1;
+      --text: #1f1715; --muted: #5f544d; --faint: #857970;
+      --accent: #8c1c3c; --accent-btn: #8c1c3c; --accent-strong: #741532; --accent-ink: #ffffff; --accent-soft: rgba(140, 28, 60, 0.09);
+      --star: #c2840c; --track: #ece5de;
+      --ok: #15803d; --warn: #b45309; --warn-soft: rgba(217, 119, 6, 0.12); --danger: #b91c1c; --danger-soft: rgba(220, 38, 38, 0.09);
+      --shadow: 0 1px 2px rgba(31, 23, 21, 0.05), 0 1px 3px rgba(31, 23, 21, 0.06);
+      --shadow-lg: 0 14px 40px rgba(31, 23, 21, 0.22);
+      --radius: 16px; --seg-on: #ffffff;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #141011; --surface: #1d1819; --surface-2: #272122; --border: #352d2e; --border-strong: #4a3f40;
+        --text: #f1eceb; --muted: #b3a8a6; --faint: #8a7f7d;
+        --seg-on: #3a3233; --accent: #f28aa4; --accent-btn: #f28aa4; --accent-strong: #f7aec0; --accent-ink: #2a0510; --accent-soft: rgba(242, 138, 164, 0.15);
+        --star: #fbbf24; --track: #2f2829;
+        --ok: #4ade80; --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.13); --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.13);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #141011; --surface: #1d1819; --surface-2: #272122; --border: #352d2e; --border-strong: #4a3f40;
+      --text: #f1eceb; --muted: #b3a8a6; --faint: #8a7f7d;
+      --seg-on: #3a3233; --accent: #f28aa4; --accent-btn: #f28aa4; --accent-strong: #f7aec0; --accent-ink: #2a0510; --accent-soft: rgba(242, 138, 164, 0.15);
+      --star: #fbbf24; --track: #2f2829;
+      --ok: #4ade80; --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.13); --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.13);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.45); --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--sans); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent-strong); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    body:has(dialog[open]) { overflow: hidden; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .muted { color: var(--muted); }
+    .small-t { font-size: 13.5px; }
+
+    .wrap { max-width: 1040px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+
+    /* Header */
+    header.top { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; min-height: 44px; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .brand > div { min-width: 0; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+    .brand h1 { font-size: 19px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--muted); box-shadow: var(--shadow); }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .hub-link { text-decoration: none; }
+    .hub-link span { display: none; }
+    [data-tuna-sync] { display: contents; }
+    @media (max-width: 430px) { .brand img { display: none; } }
+    .btn.add-top { display: none; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 15px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); font-weight: 600; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--text); }
+    .btn:hover { background: var(--surface-2); }
+    .btn.primary { background: var(--accent-btn); border-color: var(--accent-btn); color: var(--accent-ink); }
+    .btn.primary:hover { filter: brightness(1.08); background: var(--accent-btn); }
+    .btn.danger { color: var(--danger); }
+    .btn.danger:hover { background: var(--danger-soft); }
+    .btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .btn svg.i { width: 18px; height: 18px; }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .link-btn { border: 0; background: none; padding: 0; color: var(--accent-strong); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; font-size: inherit; min-height: 32px; }
+    .fab { position: fixed; z-index: 21; right: max(18px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); height: 58px; padding: 0 22px 0 18px; border-radius: 18px; border: 0; background: var(--accent-btn); color: var(--accent-ink); display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; box-shadow: var(--shadow-lg); }
+    .fab svg.i { width: 24px; height: 24px; stroke-width: 2.4; }
+
+    .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); font-size: 14px; margin-bottom: 14px; }
+    .banner > span { flex: 1 1 200px; }
+    .banner.warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+
+    /* Tabs + segmented controls */
+    .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; }
+    .seg button { border: 0; background: transparent; min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; flex: 1; }
+    .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--seg-on); color: var(--text); box-shadow: var(--shadow); }
+    .seg.full { display: flex; width: 100%; }
+    .tabs { margin-bottom: 14px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; margin: 0 -1px; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 14px; font-weight: 600; color: var(--muted); }
+    .chip[aria-pressed="true"] { background: var(--accent-btn); border-color: var(--accent-btn); color: var(--accent-ink); }
+    .chip .n { font-weight: 500; opacity: .8; margin-left: 3px; }
+
+    /* Fields */
+    .field { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); outline: none; min-width: 0; font-size: 16px; }
+    textarea.field { padding: 10px 12px; min-height: 84px; resize: vertical; line-height: 1.45; }
+    .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .field::placeholder { color: var(--faint); }
+    select.field { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23857970' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; }
+    input[type="date"].field { min-width: 0; }
+    .label { display: block; font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .label .opt { font-weight: 500; color: var(--faint); }
+    .fgroup + .fgroup, .fgroup + .frow, .frow + .fgroup, .frow + .frow { margin-top: 14px; }
+    .frow { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .fhint { color: var(--faint); font-size: 12.5px; margin-top: 5px; }
+    .msg { font-size: 13.5px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; }
+    .msg.warn { background: var(--warn-soft); }
+    .msg.err { background: var(--danger-soft); }
+    .msg.note { background: var(--surface-2); color: var(--muted); }
+    .search { position: relative; }
+    .search > svg.i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+    .search .field { padding-left: 42px; padding-right: 44px; }
+    .search .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; background: transparent; color: var(--faint); border-radius: 10px; display: grid; place-items: center; }
+    .toolbar { display: grid; gap: 10px; margin-bottom: 12px; }
+    .toolbar .selects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .toolbar select.field { min-height: 40px; font-size: 14.5px; }
+
+    /* Cards & lists */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+    .section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 8px; }
+    .section-h h2 { font-size: 15px; margin: 0; letter-spacing: .01em; }
+    .section-h .muted { font-size: 13px; }
+    .cover { flex: none; width: 52px; aspect-ratio: 2 / 3; border-radius: 5px; background: linear-gradient(160deg, color-mix(in srgb, var(--accent-btn) 70%, #fff), var(--accent-btn)); color: #fff; overflow: hidden; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.18); position: relative; }
+    .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cover .ph { font: 700 11px/1.15 var(--serif); padding: 4px; text-align: center; overflow: hidden; max-height: 100%; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+    .cover.lg { width: 96px; }
+    .cover.lg .ph { font-size: 14px; }
+    .books { display: grid; gap: 8px; }
+    .brow { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 9px 12px 9px 9px; box-shadow: var(--shadow); min-height: 64px; color: inherit; }
+    .brow:hover { border-color: var(--border-strong); }
+    .brow .meta { min-width: 0; flex: 1; }
+    .brow .t { font-weight: 650; font-size: 15.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .brow .a { color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brow .s { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; font-size: 12.5px; color: var(--faint); }
+    .badge { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; font-weight: 650; }
+    .badge.reading { background: var(--accent-soft); color: var(--accent-strong); }
+    .badge.abandoned { background: var(--warn-soft); color: var(--warn); }
+    .bar { height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; position: relative; }
+    .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent-btn); border-radius: 99px; }
+    .bar .exp { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .45; border-radius: 2px; }
+    .now { display: grid; gap: 10px; }
+    .now .card { display: flex; gap: 12px; padding: 12px; }
+    .now .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+    .now .t { font-weight: 650; line-height: 1.25; border: 0; background: none; padding: 0; text-align: left; font-size: 15.5px; color: inherit; }
+    .now .t:hover { text-decoration: underline; }
+    .now .p { font-size: 13px; color: var(--muted); }
+    .now .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .now .quick .btn { min-height: 36px; padding: 0 11px; font-size: 13.5px; }
+    .stars { --v: 0; position: relative; display: inline-block; font-size: 15px; line-height: 1; letter-spacing: 1px; color: var(--border-strong); white-space: nowrap; }
+    .stars::before { content: "★★★★★"; }
+    .stars::after { content: "★★★★★"; position: absolute; inset: 0 auto 0 0; width: calc(var(--v) / 5 * 100%); overflow: hidden; color: var(--star); }
+    .rate { position: relative; display: inline-flex; align-items: center; gap: 10px; }
+    .rate .stars { font-size: 32px; letter-spacing: 3px; }
+    .rate input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .rate:has(input:focus-visible) .stars { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+    .empty { text-align: center; padding: 30px 18px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .empty .art { width: 120px; height: 74px; margin: 2px auto 16px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+    .empty .art i { display: block; width: 16px; border-radius: 3px 3px 2px 2px; background: var(--accent-btn); }
+    .empty .art i:nth-child(1) { height: 60px; opacity: .55; }
+    .empty .art i:nth-child(2) { height: 72px; }
+    .empty .art i:nth-child(3) { height: 52px; opacity: .75; }
+    .empty .art i:nth-child(4) { height: 66px; opacity: .4; transform: rotate(12deg); transform-origin: bottom left; margin-left: 4px; }
+    .empty h2 { margin: 0 0 6px; font-size: 19px; }
+    .empty p { margin: 0 auto 16px; max-width: 380px; color: var(--muted); font-size: 14.5px; }
+    .empty .btn-row { justify-content: center; }
+    .none { text-align: center; color: var(--muted); padding: 22px 10px; font-size: 14.5px; }
+
+    /* Quotes */
+    .quote { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
+    .quote blockquote { margin: 0; font: 16.5px/1.5 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .quote.note blockquote { font: 15px/1.5 var(--sans); }
+    .quote .src { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+    .quote .src > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .quote .src .icon-btn { width: 36px; height: 36px; box-shadow: none; border-color: transparent; background: transparent; border-radius: 10px; }
+    .quote .src .icon-btn svg.i { width: 18px; height: 18px; }
+    .qlist { display: grid; gap: 8px; }
+
+    /* Stats */
+    .stats { display: grid; gap: 12px; }
+    .goal-row + .goal-row { margin-top: 14px; }
+    .goal-row .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 7px; font-size: 14.5px; }
+    .goal-row .big { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+    .goal-row .bar { height: 10px; }
+    .goal-row .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .goal-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .kpi { background: var(--surface-2); border-radius: 12px; padding: 10px; text-align: center; min-width: 0; }
+    .kpi b { display: block; font-size: 22px; letter-spacing: -.01em; }
+    .kpi span { font-size: 12px; color: var(--muted); }
+    .chart { width: 100%; height: auto; display: block; margin-top: 6px; }
+    .chart .bar-r { fill: var(--accent-btn); }
+    .chart .bar-r.now { fill: var(--accent-strong); }
+    .chart .lbl { fill: var(--muted); font: 11px var(--sans); }
+    .chart .val { fill: var(--text); font: 600 11px var(--sans); }
+    .chart .base { stroke: var(--border-strong); }
+    .card h2 { font-size: 15px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .review-list { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .review-list li { display: flex; gap: 10px; align-items: center; }
+    .review-list .cover { width: 34px; }
+    .review-list .cover .ph { font-size: 8px; }
+    .review-list .meta { min-width: 0; flex: 1; font-size: 14px; }
+    .review-list .meta b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .review-list button { border: 0; background: none; padding: 0; text-align: left; color: inherit; display: flex; gap: 10px; align-items: center; width: 100%; min-height: 44px; }
+
+    /* Dialogs */
+    dialog { border: 0; padding: 0; color: var(--text); background: var(--surface); box-shadow: var(--shadow-lg); width: 100%; max-width: 100%; max-height: 100%; height: 100%; margin: 0; border-radius: 0; }
+    dialog::backdrop { background: rgba(20, 12, 12, 0.55); }
+    dialog[open] { display: flex; flex-direction: column; }
+    .dlg-head { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); border-bottom: 1px solid var(--border); flex: none; }
+    .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dlg-head .icon-btn { box-shadow: none; border-color: transparent; background: transparent; }
+    .dlg-body { padding: 16px max(18px, env(safe-area-inset-right)) 22px max(18px, env(safe-area-inset-left)); overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+    .dlg-foot { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); border-top: 1px solid var(--border); flex: none; background: var(--surface); }
+    .dlg-foot .spacer { flex: 1; }
+    .dlg-foot .btn.primary { min-width: 110px; }
+    dialog.small { height: fit-content; max-width: min(440px, calc(100% - 32px)); margin: auto; border-radius: 18px; }
+    dialog.small .dlg-head { padding-top: 10px; }
+    dialog.small .dlg-foot { padding-bottom: 12px; justify-content: flex-end; }
+    dialog.scan { background: #000; color: #fff; }
+    dialog.scan::backdrop { background: #000; }
+    dialog.scan .dlg-head { border-color: #222; }
+    dialog.scan .icon-btn { color: #fff; }
+    .scan-box { position: relative; flex: 1; display: grid; place-items: center; overflow: hidden; }
+    .scan-box video { width: 100%; height: 100%; object-fit: cover; }
+    .scan-box .frame { position: absolute; width: min(78%, 420px); aspect-ratio: 2.2 / 1; border: 3px solid rgba(255,255,255,.9); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+    .scan-msg { padding: 14px 18px max(18px, env(safe-area-inset-bottom)); text-align: center; font-size: 15px; }
+    .sec { margin-top: 20px; }
+    .sec > h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+    .bk-head { display: flex; gap: 14px; align-items: flex-start; }
+    .bk-head .meta { min-width: 0; flex: 1; }
+    .bk-head h3 { font: 700 20px/1.25 var(--serif); margin: 0 0 4px; overflow-wrap: anywhere; }
+    .bk-head .a { color: var(--muted); font-size: 14.5px; }
+    .bk-head .d { color: var(--faint); font-size: 12.5px; margin-top: 6px; }
+    .prog-line { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .prog-line .field { width: 96px; flex: none; text-align: center; font-weight: 650; }
+    .prog-line .of { color: var(--muted); font-size: 14.5px; min-width: 0; }
+    .prog-sum { font-size: 13.5px; color: var(--muted); margin-top: 8px; }
+    .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 14px; margin: 0; }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; overflow-wrap: anywhere; }
+    .result { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 8px 10px 8px 8px; min-height: 64px; color: inherit; }
+    .result + .result { margin-top: 6px; }
+    .result:hover { border-color: var(--accent); }
+    .result .cover { width: 40px; }
+    .result .meta { min-width: 0; flex: 1; font-size: 14px; }
+    .result .meta b { display: block; font-size: 15px; line-height: 1.25; }
+    .result .meta span { color: var(--muted); }
+    .edit-cover { display: flex; gap: 14px; align-items: center; }
+    .edit-cover .btn-row { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .file-btn { position: relative; overflow: hidden; }
+    .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+    .toast { position: fixed; z-index: 100; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); width: max-content; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; min-height: 50px; background: var(--text); color: var(--bg); border-radius: 14px; box-shadow: var(--shadow-lg); font-size: 14.5px; }
+    .toast button { border: 0; background: transparent; color: inherit; font-weight: 700; min-height: 40px; padding: 0 12px; border-radius: 8px; text-decoration: underline; text-underline-offset: 2px; }
+    .toast:not(:has(button:not([hidden]))) { padding-right: 16px; }
+    dialog .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .credits { font-size: 13.5px; color: var(--muted); }
+    .credits p { margin: 0 0 8px; }
+    .radio { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 14.5px; }
+    .radio input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-btn); flex: none; }
+    .preview-list { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); max-height: 160px; overflow: auto; }
+
+    @media (min-width: 700px) {
+      .wrap { padding-top: 24px; padding-bottom: 56px; }
+      .fab { display: none; }
+      .btn.add-top { display: inline-flex; }
+      .hub-link { display: inline-flex; width: auto; padding: 0 14px 0 12px; gap: 8px; font-weight: 600; font-size: 14px; }
+      .hub-link span { display: inline; }
+      .brand { flex: 0 1 auto; margin-right: auto; }
+      .toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+      .toolbar .chips { grid-column: 1 / -1; }
+      .toolbar .selects { grid-template-columns: 180px 150px; }
+      .now { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+      .books { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+      .stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .stats .wide { grid-column: 1 / -1; }
+      dialog:not(.scan) { height: fit-content; max-height: min(900px, calc(100% - 48px)); max-width: 580px; margin: auto; border-radius: 20px; }
+      .toast { bottom: 24px; }
+      .tabs { max-width: 420px; }
+    }
+    @media (max-width: 359px) { .brand p { display: none; } .prog-line .field { width: 80px; } }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open]:not(.scan) { animation: rise .18s ease-out; }
+      @keyframes rise { from { transform: translateY(14px); opacity: .4; } to { transform: none; opacity: 1; } }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  </svg>
+
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="icons/favicon.svg" alt="" width="36" height="36">
+        <div>
+          <h1>Reading List</h1>
+          <p>Books, progress and quotes</p>
+        </div>
+      </div>
+      <button type="button" class="btn primary add-top" data-action="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add book</button>
+      <span data-tuna-sync></span>
+      <a class="icon-btn hub-link" href="https://afonsobranco.github.io/" title="All tools" aria-label="All tools"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>All tools</span></a>
+      <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <button type="button" class="icon-btn" data-action="settings" aria-label="Settings, goals and backup" title="Settings, goals and backup"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></button>
+    </header>
+
+    <div id="storage-banner" class="banner warn" role="alert" hidden><span id="storage-banner-text"></span></div>
+
+    <div class="seg full tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-library" aria-controls="view-library" aria-selected="true" data-tab="library">Library</button>
+      <button type="button" role="tab" id="tab-quotes" aria-controls="view-quotes" aria-selected="false" data-tab="quotes">Quotes</button>
+      <button type="button" role="tab" id="tab-stats" aria-controls="view-stats" aria-selected="false" data-tab="stats">Stats</button>
+    </div>
+
+    <main>
+      <section id="view-library" role="tabpanel" aria-labelledby="tab-library">
+        <div id="empty" class="empty" hidden>
+          <div class="art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <h2>Start your reading list</h2>
+          <p>Add a book by scanning the barcode on the back, typing its ISBN, or searching by title or author. Track pages, keep quotes and set a goal for the year.</p>
+          <div class="btn-row">
+            <button type="button" class="btn primary" data-action="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add a book</button>
+            <button type="button" class="btn" data-action="import-goodreads">Import from Goodreads</button>
+          </div>
+        </div>
+        <div id="library" hidden>
+          <div id="now-wrap" hidden>
+            <div class="section-h"><h2>Reading now</h2><span class="muted" id="streak-mini"></span></div>
+            <div class="now" id="now"></div>
+          </div>
+          <div class="section-h"><h2>Your books</h2><span class="muted" id="count"></span></div>
+          <div class="toolbar">
+            <div class="search">
+              <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+              <input class="field" id="q" type="search" placeholder="Search title, author, tag…" aria-label="Search your books" autocomplete="off">
+              <button type="button" class="clear" id="q-clear" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="selects">
+              <select class="field" id="sort" aria-label="Sort by"></select>
+              <select class="field" id="tag" aria-label="Filter by tag or format"></select>
+            </div>
+            <div class="chips" id="shelves" role="group" aria-label="Shelf"></div>
+          </div>
+          <div class="books" id="list"></div>
+          <p class="none" id="list-none" hidden>No books match. <button type="button" class="link-btn" id="reset-filters">Show all</button></p>
+        </div>
+      </section>
+
+      <section id="view-quotes" role="tabpanel" aria-labelledby="tab-quotes" hidden>
+        <div class="search" style="margin-bottom:12px">
+          <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="field" id="qq" type="search" placeholder="Search quotes and notes…" aria-label="Search quotes and notes" autocomplete="off">
+        </div>
+        <div class="qlist" id="quotes"></div>
+        <p class="none" id="quotes-none" hidden></p>
+      </section>
+
+      <section id="view-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
+        <div class="section-h" style="margin-top:4px"><h2 id="stats-title">Your year</h2>
+          <select class="field" id="year" aria-label="Year" style="width:auto;min-height:38px;font-size:14.5px"></select>
+        </div>
+        <div class="stats">
+          <div class="card" id="goal-card"></div>
+          <div class="card" id="streak-card"></div>
+          <div class="card wide" id="chart-card"></div>
+          <div class="card wide" id="review-card"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <button type="button" class="fab" data-action="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add book</button>
+
+  <!-- Add: search / ISBN / scan -->
+  <dialog id="add-dlg" aria-labelledby="add-title">
+    <div class="dlg-head"><h2 id="add-title">Add a book</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <form id="add-form" class="search" role="search" style="display:flex;gap:8px">
+        <div class="search" style="flex:1">
+          <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="field" id="add-q" type="search" enterkeyhint="search" placeholder="Title, author or ISBN" aria-label="Title, author or ISBN" autocomplete="off" style="padding-right:12px">
+        </div>
+        <button type="button" class="icon-btn" id="scan-btn" aria-label="Scan the ISBN barcode" title="Scan the ISBN barcode" hidden><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg></button>
+      </form>
+      <p class="fhint" id="add-hint">Type an ISBN (10 or 13 digits) or a few words of the title or author.</p>
+      <div id="add-status" class="msg note" role="status" hidden></div>
+      <div id="results" style="margin-top:12px"></div>
+      <p style="margin:16px 0 0;font-size:14.5px">Can't find it? <button type="button" class="link-btn" id="manual-btn">Enter the details yourself</button></p>
+    </div>
+  </dialog>
+
+  <dialog id="scan-dlg" class="scan" aria-labelledby="scan-title">
+    <div class="dlg-head"><h2 id="scan-title">Scan the ISBN</h2><button type="button" class="icon-btn" data-close aria-label="Close the camera"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="scan-box"><video id="scan-video" playsinline muted></video><div class="frame" aria-hidden="true"></div></div>
+    <p class="scan-msg" id="scan-msg" role="status">Starting the camera…</p>
+  </dialog>
+
+  <!-- Add / edit details -->
+  <dialog id="edit-dlg" aria-labelledby="edit-title">
+    <form id="edit-form" style="display:contents" novalidate>
+      <div class="dlg-head"><h2 id="edit-title">Book details</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="edit-cover fgroup">
+          <div class="cover lg" id="ed-cover"></div>
+          <div class="btn-row">
+            <label class="btn small file-btn"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg><span>Choose a photo</span><input type="file" id="ed-cover-file" accept="image/*" aria-label="Choose a cover photo"></label>
+            <button type="button" class="btn small" id="ed-cover-fetch">Find cover online</button>
+            <button type="button" class="btn small ghost danger" id="ed-cover-rm">Remove cover</button>
+          </div>
+        </div>
+        <div id="ed-cover-msg"></div>
+        <div class="fgroup"><label class="label" for="ed-title">Title</label><input class="field" id="ed-title" required autocomplete="off"></div>
+        <div class="fgroup"><label class="label" for="ed-author">Author <span class="opt">(separate several with commas)</span></label><input class="field" id="ed-author" autocomplete="off"></div>
+        <div class="frow">
+          <div><label class="label" for="ed-shelf">Shelf</label><select class="field" id="ed-shelf"></select></div>
+          <div><label class="label" for="ed-format">Format</label><select class="field" id="ed-format"></select></div>
+        </div>
+        <div class="frow">
+          <div><label class="label" for="ed-pages">Pages</label><input class="field" id="ed-pages" type="number" inputmode="numeric" min="1" step="1"></div>
+          <div id="ed-minutes-wrap"><label class="label" for="ed-minutes">Length <span class="opt">(minutes)</span></label><input class="field" id="ed-minutes" type="number" inputmode="numeric" min="1" step="1"></div>
+        </div>
+        <div class="frow">
+          <div><label class="label" for="ed-isbn">ISBN</label><input class="field" id="ed-isbn" inputmode="numeric" autocomplete="off"></div>
+          <div><label class="label" for="ed-year">Year</label><input class="field" id="ed-year" type="number" inputmode="numeric" min="1400" max="2100"></div>
+        </div>
+        <div id="ed-isbn-msg"></div>
+        <div class="fgroup"><label class="label" for="ed-publisher">Publisher</label><input class="field" id="ed-publisher" autocomplete="off"></div>
+        <div class="frow">
+          <div><label class="label" for="ed-own">Copy</label><select class="field" id="ed-own"><option value="">—</option><option value="owned">Owned</option><option value="borrowed">Borrowed</option><option value="library">From the library</option></select></div>
+          <div id="ed-from-wrap"><label class="label" for="ed-from">Borrowed from</label><input class="field" id="ed-from" autocomplete="off" placeholder="Name"></div>
+        </div>
+        <div class="fgroup"><label class="label" for="ed-tags">Tags <span class="opt">(comma separated)</span></label><input class="field" id="ed-tags" autocomplete="off" list="tag-list" placeholder="e.g. fiction, book club"><datalist id="tag-list"></datalist></div>
+        <p class="fhint" id="ed-source"></p>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" class="btn ghost danger" id="ed-delete" hidden><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="ed-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Book -->
+  <dialog id="book-dlg" aria-labelledby="bk-title">
+    <div class="dlg-head"><h2 id="bk-title">Book</h2>
+      <button type="button" class="icon-btn" id="bk-edit" aria-label="Edit details" title="Edit details"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg></button>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="bk-head">
+        <div class="cover lg" id="bk-cover"></div>
+        <div class="meta"><h3 id="bk-name"></h3><div class="a" id="bk-author"></div><div class="d" id="bk-detail"></div></div>
+      </div>
+      <div class="sec">
+        <div class="seg full" id="bk-shelf" role="group" aria-label="Shelf"></div>
+      </div>
+      <div class="sec" id="bk-prog-sec">
+        <h3>Progress</h3>
+        <div class="bar" aria-hidden="true"><i id="bk-bar"></i></div>
+        <div class="prog-line">
+          <label class="sr-only" for="bk-prog" id="bk-prog-label">Current page</label>
+          <input class="field" id="bk-prog" type="number" inputmode="numeric" min="0" step="1">
+          <span class="of" id="bk-of"></span>
+          <select class="field" id="bk-mode" aria-label="Count progress in" style="width:auto;margin-left:auto;min-height:40px;font-size:14px"><option value="page">Pages</option><option value="percent">%</option><option value="minutes">Minutes</option></select>
+        </div>
+        <div class="btn-row" id="bk-quick" style="margin-top:10px"></div>
+        <div class="prog-sum" id="bk-pace"></div>
+      </div>
+      <div class="sec frow">
+        <div><label class="label" for="bk-started">Started</label><input class="field" id="bk-started" type="date"></div>
+        <div><label class="label" for="bk-finished">Finished</label><input class="field" id="bk-finished" type="date"></div>
+      </div>
+      <div class="sec">
+        <h3>Rating &amp; review</h3>
+        <div class="rate"><span class="stars" id="bk-stars" aria-hidden="true"></span><input type="range" id="bk-rating" min="0" max="5" step="0.5" aria-label="Rating, out of 5 stars"></div>
+        <span class="muted small-t" id="bk-rating-t" style="margin-left:8px"></span>
+        <label class="sr-only" for="bk-review">Review</label>
+        <textarea class="field" id="bk-review" placeholder="What did you think?" style="margin-top:10px"></textarea>
+      </div>
+      <div class="sec">
+        <h3>Quotes &amp; notes</h3>
+        <form id="qt-form">
+          <label class="sr-only" for="qt-text">Quote or note</label>
+          <textarea class="field" id="qt-text" placeholder="Copy a passage you liked, or write a note" required></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+            <div class="seg" id="qt-kind" role="group" aria-label="Kind"><button type="button" data-kind="quote" aria-pressed="true">Quote</button><button type="button" data-kind="note" aria-pressed="false">Note</button></div>
+            <label class="sr-only" for="qt-page">Page</label>
+            <input class="field" id="qt-page" type="number" inputmode="numeric" min="1" placeholder="Page" style="width:88px;min-height:42px">
+            <span style="flex:1"></span>
+            <button type="button" class="btn small ghost" id="qt-cancel" hidden>Cancel</button>
+            <button type="submit" class="btn small primary" id="qt-save">Add</button>
+          </div>
+        </form>
+        <div class="qlist" id="bk-quotes" style="margin-top:12px"></div>
+      </div>
+      <div class="sec">
+        <h3>Details</h3>
+        <dl class="kv" id="bk-kv"></dl>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog id="settings-dlg" aria-labelledby="set-title">
+    <div class="dlg-head"><h2 id="set-title">Settings</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="sec" style="margin-top:0">
+        <h3 id="set-goal-h">Goal</h3>
+        <div class="frow">
+          <div><label class="label" for="set-goal-books">Books</label><input class="field" id="set-goal-books" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 24"></div>
+          <div><label class="label" for="set-goal-pages">Pages <span class="opt">(optional)</span></label><input class="field" id="set-goal-pages" type="number" inputmode="numeric" min="0" step="100" placeholder="e.g. 8000"></div>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Backup</h3>
+        <p class="muted small-t" style="margin:0 0 10px">Your books stay on this device (and in your Google Drive if you turn on sync). Save a backup file now and then.</p>
+        <div class="btn-row">
+          <button type="button" class="btn small" data-action="export">Export backup (.json)</button>
+          <label class="btn small file-btn"><span>Import backup…</span><input type="file" id="import-file" accept="application/json,.json" aria-label="Import a backup file"></label>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Goodreads</h3>
+        <p class="muted small-t" style="margin:0 0 10px">On Goodreads: My Books → Import and export → Export library. Then pick the CSV file here. Shelves, ratings, dates, reviews and tags come across.</p>
+        <div class="btn-row">
+          <label class="btn small file-btn"><span>Import Goodreads CSV…</span><input type="file" id="goodreads-file" accept=".csv,text/csv" aria-label="Import a Goodreads CSV export"></label>
+          <button type="button" class="btn small" id="fetch-covers" hidden>Find missing covers</button>
+        </div>
+        <div id="fetch-covers-msg" class="fhint" role="status"></div>
+      </div>
+      <div class="sec">
+        <h3>About</h3>
+        <div class="credits">
+          <p>Book details and covers come from <a href="https://openlibrary.org/" target="_blank" rel="noopener">Open Library</a> (Internet Archive), with <a href="https://books.google.com/" target="_blank" rel="noopener">Google Books</a> as a fallback when Open Library doesn't know a book. Many Portuguese editions are missing from both; you can always type the details and take a photo of the cover.</p>
+          <p>The app only goes online to look up books and fetch covers. Covers are saved on your device, so they show offline.</p>
+          <p id="persist-note"></p>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Danger zone</h3>
+        <button type="button" class="btn small danger" data-action="wipe"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete all books</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="import-dlg" class="small" aria-labelledby="imp-title">
+    <div class="dlg-head"><h2 id="imp-title">Import</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <p id="imp-sum" style="margin:0 0 6px"></p>
+      <ul class="preview-list" id="imp-list"></ul>
+      <div style="margin-top:10px">
+        <label class="radio"><input type="radio" name="imp-mode" value="merge" checked><span><b>Merge</b><br><span class="muted small-t">Add new books and update matching ones (the newer copy wins; quotes from both are kept).</span></span></label>
+        <label class="radio"><input type="radio" name="imp-mode" value="replace"><span><b>Replace everything</b><br><span class="muted small-t">This device's books are swapped for the file's. You can undo right after.</span></span></label>
+      </div>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="import-go">Import</button></div>
+  </dialog>
+
+  <dialog id="confirm-dlg" class="small" aria-labelledby="confirm-title">
+    <div class="dlg-head"><h2 id="confirm-title">Are you sure?</h2></div>
+    <div class="dlg-body"><p id="confirm-text" style="margin:0"></p></div>
+    <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="confirm-go">Delete</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="toast-btn" hidden>Undo</button></div>
+
+  <script src="/sync/v1/tuna-sync.js" data-app="reading-list" defer></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

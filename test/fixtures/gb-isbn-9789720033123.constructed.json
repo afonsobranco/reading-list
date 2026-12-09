@@ -1,0 +1,20 @@
+{
+  "_note": "Constructed from the documented Books API Volume resource (developers.google.com/books/docs/v1/reference/volumes). The live keyless endpoint answered 429 (quota 0) from the development network on 2026-12-09, so no real response could be recorded.",
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [{
+    "kind": "books#volume",
+    "id": "AbCdEfGhIjk",
+    "volumeInfo": {
+      "title": "O Apelo Selvagem",
+      "authors": ["Jack London"],
+      "publisher": "Porto Editora",
+      "publishedDate": "2014-05",
+      "industryIdentifiers": [{ "type": "ISBN_10", "identifier": "9720033123" }, { "type": "ISBN_13", "identifier": "9789720033123" }],
+      "pageCount": 128,
+      "printType": "BOOK",
+      "language": "pt",
+      "imageLinks": { "smallThumbnail": "http://books.google.com/books/content?id=AbCdEfGhIjk&printsec=frontcover&img=1&zoom=5&source=gbs_api", "thumbnail": "http://books.google.com/books/content?id=AbCdEfGhIjk&printsec=frontcover&img=1&zoom=1&source=gbs_api" }
+    }
+  }]
+}
