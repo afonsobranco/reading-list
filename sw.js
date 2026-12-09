@@ -3,7 +3,7 @@
    and picks up new versions when online. Book lookups (Open Library, Google Books) and cover
    downloads are cross-origin and never touched here: nothing from those APIs is cached by the SW
    (covers the user keeps are saved in IndexedDB by the app). Bump VERSION when the shell changes. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'reading-list-' + VERSION;
 const SHELL = ['./', './index.html', './app.js', './core.js', './db.js', './manifest.webmanifest',
   './icons/favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];

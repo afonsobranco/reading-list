@@ -122,6 +122,9 @@ t('manual entry: normalizeBook cleans and defaults', () => {
   const m = C.newBook({ title: '', isbn: '12345' });
   assert.equal(m.title, 'Untitled'); assert.equal(m.isbn, '12345', 'invalid ISBN kept as typed');
   assert.equal(C.normalizeBook({ title: 'x', rating: 9 }).rating, 5);
+  assert.equal(C.newBook({ title: 'E', format: 'ebook' }).mode, 'percent', 'ebooks count % by default');
+  assert.equal(C.newBook({ title: 'P' }).mode, 'page');
+  assert.equal(C.newBook({ title: 'E2', format: 'ebook', mode: 'page' }).mode, 'page', 'an explicit choice is kept');
 });
 
 /* ---------- Progress maths ---------- */
@@ -215,7 +218,8 @@ t('Goodreads CSV import (sample export)', () => {
   assert.equal(sar.quotes[0].kind, 'note'); assert.equal(sar.quotes[0].text, 'Borrowed copy');
   assert.equal(sar.progress, 149); assert.deepEqual(sar.log, [{ d: '2026-03-14', v: 149 }]);
   assert.equal(catcher.publisher, 'Little, Brown and Company'); assert.equal(catcher.own, 'owned'); assert.equal(catcher.year, 2001);
-  assert.equal(f451.format, 'ebook'); assert.equal(f451.isbn, '');
+  assert.deepEqual([f451.format, f451.mode, f451.progress, C.fraction(f451)], ['ebook', 'percent', 100, 1]); assert.equal(f451.isbn, '');
+  assert.deepEqual(f451.log, [{ d: '2025-11-30', v: 100 }]);
   assert.deepEqual([habits.shelf, habits.format, habits.mode, habits.pages], ['reading', 'audio', 'minutes', null]);
   assert.deepEqual([alch.shelf, alch.tags, alch.author], ['want', ['book-club'], 'Paulo Coelho, Alan R. Clarke']);
   assert.deepEqual([h2g2.shelf, h2g2.finished, h2g2.review], ['abandoned', '', 'Not for me,\nmulti-line review']);

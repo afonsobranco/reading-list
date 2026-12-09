@@ -166,6 +166,8 @@ export async function searchBooks(q, fetchFn = fetch, signal) {
 /* ---------- Books ---------- */
 export const SHELVES = { want: 'Want to read', reading: 'Reading', read: 'Read', abandoned: 'Abandoned' };
 export const FORMATS = { paper: 'Paper', ebook: 'Ebook', audio: 'Audiobook' };
+/** How progress is counted by default: minutes for audiobooks, % for ebooks (what e-readers show), pages for paper. */
+export const defaultMode = format => (format === 'audio' ? 'minutes' : format === 'ebook' ? 'percent' : 'page');
 export function newBook(fields = {}) {
   const now = new Date().toISOString();
   return normalizeBook({ id: uid(), created: now, updated: now, ...fields });
@@ -186,7 +188,7 @@ export function normalizeBook(b) {
     format: FORMATS[b.format] ? b.format : 'paper',
     own: ['owned', 'borrowed', 'library'].includes(b.own) ? b.own : '',
     borrowedFrom: nfc(b.borrowedFrom),
-    mode: ['page', 'percent', 'minutes'].includes(b.mode) ? b.mode : (b.format === 'audio' ? 'minutes' : 'page'),
+    mode: ['page', 'percent', 'minutes'].includes(b.mode) ? b.mode : defaultMode(b.format),
     progress: Math.max(0, num(b.progress) || 0),
     started: parseYmd(b.started) ? b.started : '',
     finished: parseYmd(b.finished) ? b.finished : '',
@@ -383,11 +385,12 @@ export function parseGoodreads(text) {
       review: get(r, 'My Review').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''),
       finished: shelf === 'read' ? read : '',
       started: shelf === 'read' ? read : '',
-      progress: shelf === 'read' && pages ? pages : 0,
+      progress: 0,
       source: 'goodreads',
       created: added ? new Date(added + 'T12:00:00').toISOString() : undefined,
     });
-    if (b.shelf === 'read' && b.finished && b.pages) b.log = [{ d: b.finished, v: b.pages }];
+    const total = progressTotal(b);
+    if (b.shelf === 'read' && total) { b.progress = total; if (b.finished) b.log = [{ d: b.finished, v: total }]; }
     const notes = get(r, 'Private Notes');
     if (notes) b.quotes.push({ id: uid(), kind: 'note', text: notes, page: null, created: b.created });
     return b;

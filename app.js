@@ -400,15 +400,14 @@ $('#edit-form').addEventListener('submit', async e => {
   const isNew = !b;
   if (isNew) {
     b = C.newBook({ ...fields, ...draft.meta });
-    if (b.format === 'audio') b.mode = 'minutes';
     if (b.shelf === 'reading') b.started = C.ymd();
     if (b.shelf === 'read') C.markRead(b);
     books.push(b);
   } else {
-    const wasShelf = b.shelf;
+    const wasShelf = b.shelf, wasFormat = b.format;
     Object.assign(b, C.normalizeBook({ ...b, ...fields }));
     if (b.shelf !== wasShelf) { if (b.shelf === 'read') C.markRead(b); if (b.shelf === 'reading' && !b.started) b.started = C.ymd(); }
-    if (b.format === 'audio' && b.mode === 'page' && !b.progress) b.mode = 'minutes';
+    if (b.format !== wasFormat && !b.progress) b.mode = C.defaultMode(b.format);
   }
   if (draft.cover !== undefined) { try { await setCover(b.id, draft.cover); b.hasCover = !!draft.cover; } catch (err) { toast("Couldn't save the cover image"); } }
   touch(b); draft = null; save();

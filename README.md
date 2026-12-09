@@ -9,7 +9,7 @@ Live: https://afonsobranco.github.io/reading-list/ · part of [Tuna's Utility To
 - **Add books:** camera scan with `BarcodeDetector` (EAN-13 978/979 only; the button is hidden where unsupported, e.g. iPhone), ISBN-10/13 (validated, converted to 13), or title/author search (debounced, min. 3 letters, results memoised per session). Manual entry and editing are always available, including a cover photo.
 - **Lookups:** Open Library first (`/api/books?jscmd=data` for an ISBN: one request returns title, authors, pages, publisher and cover; `/search.json` with only the needed `fields` for search). Google Books' public volumes endpoint (no key) when Open Library has nothing. Covers from `covers.openlibrary.org` (CORS-enabled), resized to ≤360×540 JPEG and stored in IndexedDB so they work offline and sync. Google's thumbnails have no CORS headers, so they're shown in search results only; the saved cover is tried from Open Library by ISBN.
 - **Shelves:** Want to read, Reading, Read, Abandoned; tags; format (paper, ebook, audiobook); owned / borrowed (from whom) / library.
-- **Progress:** pages, % or minutes; quick +N buttons; start/finish dates; pace per day since the start and an estimated finish date; one log entry per day feeds the streak.
+- **Progress:** pages, % or minutes (paper counts pages, ebooks % and audiobooks minutes by default; switchable per book); quick +N buttons; start/finish dates; pace per day since the start and an estimated finish date; one log entry per day feeds the streak.
 - **Quotes & notes** per book with page; searchable list of all quotes; share as text (Web Share or clipboard).
 - **Rating** with half stars, and a review.
 - **Stats:** yearly goal (books and/or pages) with an "even pace" marker, books/pages per month (inline SVG), current and longest reading streak, year in review.
@@ -21,7 +21,7 @@ Live: https://afonsobranco.github.io/reading-list/ · part of [Tuna's Utility To
 
 - localStorage: `reading-list-books`, `reading-list-settings`, `reading-list-theme`, `reading-list-ui`.
 - IndexedDB: `reading-list` (store `covers`, keyPath `id` = book id).
-- Cache Storage: `reading-list-v1` (app shell + `/sync/v1/` files). API responses are never cached by the service worker.
+- Cache Storage: `reading-list-v2` (app shell + `/sync/v1/` files). API responses are never cached by the service worker.
 
 ## Tests
 
